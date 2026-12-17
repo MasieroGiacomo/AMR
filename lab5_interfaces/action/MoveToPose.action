@@ -1,0 +1,9 @@
+geometry_msgs/Pose target   # GOAL: dove andare
+bool cartesian              # GOAL: percorso rettilineo o no
+---
+bool success                # RESULT: com'è finita
+string message              # RESULT: spiegazione
+---
+string state                # FEEDBACK: "PLANNING" oppure "EXECUTING"
+geometry_msgs/Pose current_pose  # FEEDBACK: dov'è la mano ora (arm_tool_link rispetto a base_link)
+float64 distance            # FEEDBACK: metri dal target

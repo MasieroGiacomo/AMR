@@ -1,0 +1,5 @@
+geometry_msgs/Pose target   # RICHIESTA: posa della mano (arm_tool_link) rispetto a base_link
+bool cartesian              # RICHIESTA: true = percorso rettilineo, false = lascia scegliere al pianificatore
+---
+bool success                # RISPOSTA: il moto è riuscito?
+string message              # RISPOSTA: spiegazione leggibile

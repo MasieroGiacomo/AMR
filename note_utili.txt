@@ -1,0 +1,433 @@
+memo ogni nuovo terminale serve:
+    source /opt/ros/humble/setup.bash
+
+e dopo colcon build / a ogni terminale nuovo:
+    source /opt/ros/humble/setup.bash
+
+
+########################################  PALLI ##############################################
+
+*************************************creare pkg c: 
+** da dentro src
+    ros2 pkg create --build-type ament_cmake **nome**
+** dentro package.xml
+    <depend>rclcpp</depend>
+    <depend>std_msgs</depend>
+** dentro CMakeLists
+    find_package(rclcpp REQUIRED)
+    find_package(std_msgs REQUIRED)
+    add_executable(nodo src/nome_file.cpp)
+    ament_target_dependencies(nodo rclcpp std_msgs)
+    install(TARGETS
+        nodo
+        DESTINATION lib/${PROJECT_NAME})
+    
+    
+*************************************creare pkg python:    
+** da dentro src
+    ros2 pkg create --build-type ament_python **nome**
+
+**in package.xml
+    <exec_depend>rclpy</exec_depend>
+    <exec_depend>std_msgs</exec_depend>
+** in setup.py
+    import os
+    from glob import glob
+    # ...
+    data_files=[
+        (’share/ament_index/resource_index/packages’,
+        [’resource/’ + package_name]),
+        (’share/’ + package_name, [’package.xml’]),
+        # Include all launch files.
+        (os.path.join(’share’, package_name, ’launch’),
+        glob(os.path.join(’launch’, ’*launch.[pxy][yma]*’)))
+    ],
+
+    entry_points={
+        ’console_scripts’: [
+            ’nodo=py_pubsub.nome_file:main’,
+
+        ],  
+    },
+
+** publisher    
+    self.publisher_ = self.create_publisher(String, ’topic’, 10)
+    self.timer = self.create_timer(timer_period, self.timer_callback)
+    def timer_callback(): .... self.publisher_.publish(msg)
+
+** subscriber
+    self.subscription = self.create_subscription(msg type, 'topic', self.callback, 10)
+
+** alternativa a subscriber se mi serve di salvarmi solo un msg:
+    ret, msg = wait_for_message(CameraInfo, self, self.camera_info_topic)
+
+**** get data from file:
+### get the goals from the text file and send the goals one by one 
+    path_to_textfile = os.path.expanduser(
+        '/tiago_ws/src/navigation_from_text/goals.txt') #### SPECIFY THE PATH TO THE TEXT FILE HERE
+
+    if os.path.exists(path_to_textfile):
+        with open(path_to_textfile, 'r') as file:
+            lines = [l for l in file.readlines() if l.strip()]
+
+        for line in lines:
+            goal = line.split()
+            goal_x = float(goal[0])
+            goal_y = float(goal[1])
+            
+            if navigator.goToPose(goal_pose):
+                navigator.navigation()
+            time.sleep(2)   # una piccola pausa
+
+        navigator.info('All the ' + str(len(lines)) + ' goals processed')
+    else:
+        navigator.info("The specified path doesn't exist")
+
+
+
+************************************* creare un launch file:
+import os
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.actions import IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+VAR = os.environ['EXPORT_VAR']
+
+def generate_launch_description():
+    arg_var = LaunchConfiguration('arg_name', default='val')
+    param_dir = os.path.join(
+        get_package_share_directory('turtlebot3_navigation2'),
+        'param', 'humble', param_file_name)  
+    
+    declare_args = [
+        DeclareLaunchArgument('world', default_value='turtlebot3_world',
+                              description='Nome del launch file Gazebo (senza .launch.py)'),
+        DeclareLaunchArgument('x_pose', default_value='-2.0'),
+        DeclareLaunchArgument('y_pose', default_value='-0.5'),
+    ]
+
+    turtlebot3_world_cmd = IncludeLaunchDescription( #va a richiamare altri launch file
+        PythonLaunchDescriptionSource([
+            os.path.join(get_package_share_directory('turtlebot3_gazebo'), 'launch'),
+            '/', world, '.launch.py']),
+        launch_arguments={
+            'use_sim_time': use_sim_time,
+            'x_pose': x_pose,
+            'y_pose': y_pose
+        }.items()
+    )
+
+    rviz_cmd = Node( # lancia un nodo specifico 
+        package='rviz2',
+        executable='rviz2',
+        name='rviz2',
+        arguments=['-d', rviz_config_dir],
+        parameters=[{'use_sim_time': use_sim_time}],
+        output='screen')
+
+    ld = LaunchDescription()
+    for arg in declare_args:
+        ld.add_action(arg)
+    ld.add_action(turtlebot3_world_cmd)
+    ld.add_action(rviz_cmd)
+    return ld
+
+
+
+############################################# TURTLEBOT ##################################################
+
+export GAZEBO_MODEL_PATH="/usr/share/gazebo-11/models:/opt/ros/humble/share/turtlebot3_gazebo/models${GAZEBO_MODEL_PATH:+:$GAZEBO_MODEL_PATH}"
+export TURTLEBOT3_MODEL=burger
+
+export TB3_WORLD=turtlebot3_house
+export MY_MAP_PATH=/tiago_ws/maps_tb3/map_world_2
+
+**worlds: empty_world   turtlebot3_world   turtlebot3_house  turtlebot3_bighouse
+    ros2 launch turtlebot3_gazebo empty_world.launch.py 
+    ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py 
+    ros2 launch turtlebot3_gazebo turtlebot3_house.launch.py  
+    ros2 launch turtlebot3_gazebo turtlebot3_bighouse.launch.py
+
+    ros2 run turtlebot3_teleop teleop_keyboard
+
+**MAP: gazebo+...
+    ros2 launch turtlebot3_cartographer cartographer.launch.py use_sim_time:=True 
+    ros2 run nav2_map_server map_saver_cli -f $MY_MAP_PATH
+	
+** nav: gazebo+...
+    ros2 launch turtlebot3_navigation2 navigation2.launch.py use_sim_time:=True map:=$MY_MAP_PATH.yaml 
+
+** nav + SLAM: sono due modalità diverse
+    # SLAM: crea/aggiorna una mappa in tempo reale; non carica la mappa salvata.
+    # Non passare map:=... insieme a slam:=True.
+    ros2 launch turtlebot3_navigation2 navigation2.launch.py use_sim_time:=True slam:=True
+
+    # Se vuoi continuare una mappa già salvata, avvia SLAM Toolbox in modalità
+    # localization con la sua mappa/pose-graph, invece di usare slam:=True.
+    # In alternativa, per esplorare con SLAM e poi navigare: salva la mappa con
+    # map_saver_cli e riavvia Navigation2 senza slam:=True, usando map:=...yaml.
+
+** wall follower:
+    ros2 run wall_follower_ros2 wall_follower_ros2 --ros-args --log-level DEBUG --log-level rcl:=INFO
+	
+
+
+################################################# TIAGO  ####################################################################
+ros2 launch tiago_gazebo tiago_gazebo.launch.py
+
+ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
+
+ros2 launch tiago_moveit_config moveit_rviz.launch.py
+
+******************************************** LAB 1 - images - TF listener
+IMAGE VIEW
+    ros2 run rqt_image_view rqt_image_view
+
+TF Listener
+    self.tf_buffer = Buffer()
+    self.tf_listener = TransformListener(self.tf_buffer, self)
+    self.timer = self.create_timer(0.1, self.timer_tf_camera)
+    def timer_tf_camera(self):  
+    try:
+        self.t_gripper_frame_to_camera = self.tf_buffer.lookup_transform(self.parent, self.child, rclpy.time.Time()) ## child WRT parent / child_to_parent
+    except TransformException as ex:
+        self.get_logger().info("Could not transform!")
+        return
+    pass
+
+    # build the 4x4 homogeneous matrix from the TransformStamped t
+    position = np.array([ t.transform.translation.x,t.transform.translation.y,t.transform.translation.z])
+    quat = [t.transform.rotation.x,t.transform.rotation.y,t.transform.rotation.z,t.transform.rotation.w]
+    T_matrix = np.eye(4)
+    T_matrix[:3, 3] = position
+    T_matrix[:3, :3] = Rotation.from_quat(quat).as_matrix()
+
+******************************************** LAB 2 - moveit + TF broadcaster
+TF broadcaster
+    self.tf_broadcaster = TransformBroadcaster(self)
+    #  - create a timer that calls self.publish_frame at 10 Hz (every 0.1 s)
+    self.timer = self.create_timer(0.1, self.publish_frame)
+    def publish_frame(self):
+        t = TransformStamped()
+        t.header.stamp = self.get_clock().now().to_msg()
+        t.header.frame_id = self.parent_name
+        t.child_frame_id = self.child_name
+        t.transform.translation.x/y/z = ....
+        rot = kdl.Rotation()
+        rot.DoRotX(np.pi/4)
+        quat = rot.GetQuaternion()
+        t.transform.rotation.x/y/z/w = quat[...]
+        self.tf_broadcaster.sendTransform(t)
+
+tf to pyKDL    
+    position = Vector(tf.transform.translation.x,tf.transform.translation.y,tf.transform.translation.z)
+    rotation = Rotation.Quaternion(tf.transform.rotation.x,tf.transform.rotation.y,tf.transform.rotation.z,tf.transform.rotation.w)
+    frame = Frame(rotation, position)
+
+    quat = frame.M.GetQuaternion()
+        
+
+query arm motion planning
+    callback_group = ReentrantCallbackGroup()
+    moveit2 = MoveIt2(
+        node=node,
+        joint_names=JOINT_NAMES,
+        base_link_name=BASE_LINK_NAME,
+        end_effector_name=END_EFFECTOR_NAME,
+        group_name=GROUP_NAME,
+        callback_group=callback_group,
+    )
+    moveit2.planner_id = "RRTConnectkConfigDefault"
+    #  - spin the node in a background thread with a MultiThreadedExecutor(2); store the thread in a variable called executor_thread
+    executor = rclpy.executors.MultiThreadedExecutor(2)
+    executor.add_node(node)
+    executor_thread = Thread(target=executor.spin, daemon=True, args=())
+    executor_thread.start()
+    #  - wait a bit for initialization: node.create_rate(1.0).sleep()
+    node.create_rate(1.0).sleep()
+
+    moveit2.move_to_configuration(joint_positions)
+    moveit2.wait_until_executed()
+
+query gripper motion:
+    gripper_interface = GripperInterface(
+        node=node,
+        gripper_joint_names=JOINT_NAMES,
+        open_gripper_joint_positions=OPEN_GRIPPER_JOINT_POSITIONS,
+        closed_gripper_joint_positions=CLOSED_GRIPPER_JOINT_POSITIONS,
+        gripper_group_name=GRIPPER_GROUP_NAME,
+        callback_group=callback_group,
+        gripper_command_action_name=GRIPPER_COMMAND_ACTION_NAME,
+    )
+    **same exetutor stuff
+    gripper_interface.open() // gripper_interface.close() // pos_finger = 0.2 / gripper_interface.move_to_position(pos_finger)
+    gripper_interface.wait_until_executed() 
+    
+
+******************************************** LAB 3 - aruco markers + grasping (w/link attacher)
+AURUCO "FINDER"
+        ros2 launch lab3 single.launch.py marker_id:=26 marker_size:=0.09
+    lancia il nodo aruco_ros che detecta i marker e pubblica vari topic
+    su rviz VISUALIZZA TOPIC /aruco single/result 
+    nei nodi subscribe al topic /aruco_single/transform (geometry_msgs/msg/TransformStamped)
+
+
+LINK ATTACHER 
+    
+    ros2 service call /ATTACHLINK linkattacher_msgs/srv/AttachLink "{model1_name: 'tiago', link1_name: 'gripper_left_finger_link', model2_name: 'coca_cola', link2_name: 'link'}"
+    ros2 service call /DETACHLINK linkattacher_msgs/srv/DetachLink "{model1_name: 'tiago', link1_name: 'gripper_left_finger_link', model2_name: 'coca_cola', link2_name: 'link'}"
+
+
+******************************************** LAB 4 - collision objects + planning (services)
+moveit2.add_collision_box(id=obj_id, position=position, quat_xyzw=quat_xyzw, size=[size_x, size_y, size_z])
+moveit2.add_collision_sphere(id=obj_id, position=position, quat_xyzw=quat_xyzw, radius=radius)
+moveit2.add_collision_cylinder(id=obj_id, position=position, quat_xyzw=quat_xyzw, radius=radius, height=height)
+moveit2.remove_collision_object(id=obj_id)
+moveit2.clear_all_collision_objects()
+
+***** service server 
+    self.srv=self.create_service(type, "nome", self.srv_callback, callback_group=MutuallyExclusiveCallbackGroup())
+    ... do the service inside the srv_callback
+
+
+***** service client
+    client = node.create_client(type, "nome")
+    while not client.wait_for_service(timeout_sec=1.0):
+        node.get_logger().info("...")
+    req = type.Request()
+    .... fill the req
+    client_future = client.call_async(req)
+    rclpy.spin_until_future_complete(node, client_future)
+    response = client_future.result()
+
+
+
+******************************************** LAB 5 - actions 
+
+***** action server
+    self.feedback_rate = self.create_rate(FEEDBACK_RATE)
+    self.action_server = ActionServer(self, TYPE, "name", 
+                execute_callback=self.execute_callback, ## function names
+                goal_callback=self.goal_callback,
+                cancel_callback=self.cancel_callback,
+                callback_group=MutuallyExclusiveCallbackGroup())
+
+    def goal_callback(self, goal_request):
+        if self.busy: # already accepted one              
+            return GoalResponse.REJECT
+        # default of rclpy: accept every goal
+        return GoalResponse.ACCEPT
+    
+    def cancel_callback(self, goal_handle):
+        return CancelResponse.ACCEPT # the default rejects every cancel
+
+    def execute_callback(self, goal_handle):
+        try:
+            return self.do_service(goal_handle)
+        finally:
+            self.busy = False # Whatever happened to this goal, the server can accept a new one
+    def do_service(self, goal_handle):
+        #do sht 
+        goal_handle.publish_feedback(feedback) # good practice to do in a separate function like self.publish_fb(info) that builds the feedback element (feedback = TYPE.Feedback())
+        if goal_handle.is_cancel_requested: 
+            goal_handle.canceled()
+            return self.make_result(False, "Goal canceled before execution")
+        if trajectory is None:
+            goal_handle.abort()
+            return self.make_result(False, "Planning failed")
+        # do other stuff
+        #publish feedback
+        if sth happened that made action finished: # (sic)
+            goal_handle.succeed()
+            return self.make_result(True, "Motion executed")
+        elif goal_handle.is_cancel_requested:
+            goal_handle.canceled()
+            return self.make_result(False, "Motion canceled")
+        else:
+            goal_handle.abort()
+            return self.make_result(False, "Motion failed (execution)")
+    
+    def make_result(self, success, message):
+        result = TYPE.Result()
+        result.success = success
+        result.message = message
+        return result
+
+
+***** action client 
+    client = ActionClient(node, TYPE, "move_to_pose")
+    while not client.wait_for_server(timeout_sec=1.0):
+        node.get_logger().info("Waiting for action server /move_to_pose...")
+    goal = TYPE.Goal()
+    send_goal_future = client.send_goal_async(goal, feedback_callback=feedback_callback)
+    rclpy.spin_until_future_complete(node, send_goal_future)
+    goal_handle = send_goal_future.result()
+    if not goal_handle.accepted:
+        node.destroy_node()
+        rclpy.shutdown()
+        return
+    result_future = goal_handle.get_result_async()
+    if cancel_after > 0.0:
+        rclpy.spin_until_future_complete(node, result_future, timeout_sec=cancel_after)
+        if not result_future.done():
+            node.get_logger().warn("Canceling the goal...")
+            cancel_future = goal_handle.cancel_goal_async()
+            rclpy.spin_until_future_complete(node, cancel_future)
+            if len(cancel_future.result().goals_canceling) == 0:
+                node.get_logger().warn("Cancel request rejected")
+    rclpy.spin_until_future_complete(node, result_future)
+    status = result_future.result().status
+    result = result_future.result().result
+
+
+Press Ctrl+C on ros2 action send goal while the arm moves: it sends a cancel request, the arm stops and the goal ends with CANCELED
+
+
+
+******************************************** LAB 6 - nav2
+ros2 launch tiago_gazebo tiago_gazebo.launch.py moveit:=false
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=key_vel
+
+# Part 1: SLAM
+    ros2 launch lab6 navigation.launch.py slam:=True rviz:=True
+ MAP
+    mkdir -p /tiago_ws/maps/my_map
+    ros2 run nav2_map_server map_saver_cli -f /tiago_ws/maps/my_map/map
+
+# Part 2-3: localization on a saved map
+    ros2 launch lab6 navigation.launch.py map_path:=/tiago_ws/maps/my_map rviz:=True
+
+# AMCL subscribes to /initialpose (the same topic as "2D Pose Estimate" in RViz)
+    publisher = node.create_publisher(PoseWithCovarianceStamped, "/initialpose", 10)
+    msg = PoseWithCovarianceStamped()
+    #  2. fill the header: frame_id "map", stamp node.get_clock().now().to_msg()
+    #  3. fill msg.pose.pose.position (x, y) and msg.pose.pose.orientation from the yaw:
+    #     z = sin(yaw / 2), w = cos(yaw / 2), with the yaw in radians (math.radians(yaw_deg))
+    #  4. fill the variances on the diagonal of msg.pose.covariance (6x6, row-major:
+    #     x, y, z, roll, pitch, yaw): index 0 -> std_xy**2, 7 -> std_xy**2,
+    #     35 -> math.radians(std_yaw_deg)**2
+    msg.pose.covariance[0] = std_xy**2 # var x [m^2]
+    msg.pose.covariance[7] = std_xy**2 # var y
+    msg.pose.covariance[35] = math.radians(std_yaw_deg)**2 # var yaw [rad^2]
+    #  5. publish it with publisher.publish(msg), and log the initial pose
+    publisher.publish(msg)
+
+    # Wait for the new estimate of AMCL
+    start = node.get_clock().now()
+    while not estimates and (node.get_clock().now() - start).nanoseconds < 10e9:
+        rclpy.spin_once(node, timeout_sec=0.1)
+    if not estimates:
+        node.get_logger().warn("No estimate on /amcl_pose: is the localization running (slam:=False)?")
+    else:
+        p = estimates[-1].pose.pose
+        cov = estimates[-1].pose.covariance
+        yaw = math.degrees(2.0 * math.atan2(p.orientation.z, p.orientation.w))
+        node.get_logger().info(
+            f"AMCL estimate: x={p.position.x:.2f} m, y={p.position.y:.2f} m, yaw={yaw:.1f} deg "
+            f"(std x={math.sqrt(cov[0]):.2f} m, y={math.sqrt(cov[7]):.2f} m, "
+            f"yaw={math.degrees(math.sqrt(cov[35])):.1f} deg)"
+        )
