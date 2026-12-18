@@ -3,6 +3,7 @@ from rclpy.node import Node
 
 from lab4_interfaces.srv import MoveToPose
 
+# Look move_arm_server.py
 
 def main(args=None):
     rclpy.init(args=args)

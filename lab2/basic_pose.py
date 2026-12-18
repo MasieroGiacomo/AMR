@@ -3,8 +3,9 @@ import rclpy
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from pymoveit2 import MoveIt2
-
 import PyKDL as kdl
+
+## Gazebo - Moveit - node basic_pose
 
 ##############################
 # Tiago Parameters

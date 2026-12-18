@@ -3,7 +3,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 import cv2
-
+## Gazebo - node image_pub - rqt_joint_controller (to see the gripper)
 class ImagePublisher(Node):
 
     def __init__(self):
@@ -14,12 +14,15 @@ class ImagePublisher(Node):
         #  - create a publisher on a NEW image topic (e.g. ".../image_raw_flipped")
         #  - subscribe to the RGB image topic of the head camera
         self.bridge = CvBridge()
-        self.camera_pub = self.create_publisher(Image, '/head_front_camera/rgb/image_raw_flipped', 1)
+        self.camera_pub = self.create_publisher(
+            Image, # type
+            '/head_front_camera/rgb/image_raw_flipped', # topic name
+            1)
 
         self.subscription = self.create_subscription(
-            Image,
-            '/head_front_camera/rgb/image_raw',
-            self.callback,
+            Image, # type
+            '/head_front_camera/rgb/image_raw', # topic name
+            self.callback, # function to call
             1)
 
     def callback(self, msg):

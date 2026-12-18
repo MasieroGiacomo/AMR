@@ -15,9 +15,9 @@ class ImageSubscriber(Node):
         #    (see slide "Tiago RGBD Head Camera - ROS Topics", or use `ros2 topic list`)
         self.bridge = CvBridge()
         self.subscription = self.create_subscription(
-            Image,
-            '/head_front_camera/rgb/image_raw',
-            self.callback,
+            Image,  # type
+            '/head_front_camera/rgb/image_raw', # topic name
+            self.callback,  # function to call
             1)
 
     def callback(self, msg):

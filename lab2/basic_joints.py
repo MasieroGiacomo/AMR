@@ -4,6 +4,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from pymoveit2 import MoveIt2
 
+## Gazebo - Moveit - node basic_joints
 
 ##############################
 # Tiago Parameters
@@ -34,6 +35,7 @@ def main():
 
     # Create node for this example
     node = Node("example_tiago_joints")
+    
     # Target joint configuration: one value per MOVABLE joint of the
     # arm_torso group, in the same order as JOINT_NAMES
     # (torso_lift_joint [m], arm_1_joint ... arm_7_joint [rad]).
@@ -43,7 +45,6 @@ def main():
     # TODO (slide "Pose Goal", 2nd page) - same as in basic_pose.py:
     #  - create a ReentrantCallbackGroup    callback_group = ReentrantCallbackGroup()
     callback_group = ReentrantCallbackGroup()
-
     #  - create the MoveIt2 interface using the Tiago parameters defined above
     moveit2 = MoveIt2(
         node=node,

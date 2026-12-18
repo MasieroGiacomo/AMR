@@ -9,7 +9,7 @@ from tf2_ros.transform_listener import TransformListener
 from tf2_ros import TransformException
 import numpy as np
 
-
+## Gazebo - node point_proj - rqt_joint_controller (to see the gripper) - node point_to_3d
 class PointProjection2(Node):
 
     def __init__(self):
@@ -26,10 +26,14 @@ class PointProjection2(Node):
         # TODO (slide "2D Point -> 3D - Setup"):
         #  - create a CvBridge
         #  - subscribe to the registered depth image topic (callback: self.callback)
-        #  - subscribe to "/target_point" published by point_proj (callback: self.callback_point)
         self.bridge = CvBridge()
-        self.subscription = self.create_subscription(Image, '/head_front_camera/depth_registered/image_raw', self.callback, 1)
-        self.point_sub = self.create_subscription(Point, '/target_point', self.callback_point, 1)
+        self.subscription = self.create_subscription(
+            Image, ''
+            '/head_front_camera/depth_registered/image_raw', 
+            self.callback, 1)
+        #  - subscribe to "/target_point" published by point_proj (callback: self.callback_point)
+        self.point_sub = self.create_subscription(
+            Point, '/target_point', self.callback_point, 1)
         
         # TODO: create the TF buffer and listener, to compare your result
         # with the original 3D point
@@ -57,26 +61,33 @@ class PointProjection2(Node):
         if self.point is None:
             return
         
-        #  4. read the depth at the target pixel (careful with row/column order!)
+        #  4. read the depth at the target pixel (col/row in opencv, roq/col in ros msg)
         #     and compute X, Y, Z with the pinhole model; log the result
         if self.cam_K is not None and self.depth_img is not None:
-            depth_value = self.depth_img[int(self.point[1]), int(self.point[0])]
-
+            depth_value = self.depth_img[int(self.point[1]), # opencv row -> ros row
+                                         int(self.point[0])] # opencv col -> ros col  
+            # X = Z (u - u0) / fx
             X = depth_value * (self.point[0] - self.cam_K[0,2]) / self.cam_K[0,0]
+            # Y = Z (v - v0) / fy
             Y = depth_value * (self.point[1] - self.cam_K[1,2]) / self.cam_K[1,1]
             Z = depth_value
-
+            # Point in 3D in crf
             p_depth = np.array([X, Y, Z], dtype=float)
             self.get_logger().info(f'pixel ({self.point[0]:.1f}, {self.point[1]:.1f}) -> 3D point from depth: {np.round(p_depth, 3)}')
 
         #  5. compare with the original 3D point: look up the gripper frame in the
         #     camera frame with TF and log the distance between the two points    
             try:
-                t = self.tf_buffer.lookup_transform(self.camera_frame, self.gripper_frame, rclpy.time.Time())
+                t = self.tf_buffer.lookup_transform(
+                    self.camera_frame, self.gripper_frame, rclpy.time.Time())
             except TransformException:
                 self.get_logger().info('Could not transform camera!')
                 return
-            p_tf = np.array([t.transform.translation.x, t.transform.translation.y, t.transform.translation.z])
+            p_tf = np.array([   # original point given by transformation gripper rf-camera rf
+                t.transform.translation.x, 
+                t.transform.translation.y, 
+                t.transform.translation.z])
+            # error between projected point and original point
             error = np.linalg.norm(p_depth - p_tf)
             self.get_logger().info(f'3D point from TF: {np.round(p_tf, 3)}, error: {error:.3f} m')
 

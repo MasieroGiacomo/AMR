@@ -4,6 +4,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from pymoveit2 import GripperInterface
 
+## Gazebo - Moveit - node basic_gripper
 
 ##############################
 # Tiago Parameters

@@ -21,7 +21,6 @@ class FramePublisher(Node):
         #  - create a timer that calls self.publish_frame at 10 Hz (every 0.1 s)
         self.timer = self.create_timer(0.1, self.publish_frame)  # 0.1 seconds = 10 Hz
 
-
     def publish_frame(self):
         # TODO (slide "Tf Broadcaster", 2nd page):
         #  1. create a TransformStamped message

@@ -6,6 +6,10 @@ from pymoveit2 import MoveIt2
 
 from lab4_interfaces.srv import MoveToPose
 
+# Gazebo - node move_arm_server - service call - node frame_listener (check reached pose) -
+# -node move_arm_client
+# ros2 service call /move_to_pose lab4_interfaces/srv/MoveToPose "{target:{position: {x: 0.5, y: 0.0, z: 1.0}, orientation: {x: 1.0, y: 0.0, z: 0.0, w: 0.0}}, cartesian: false}" 
+
 ##############################
 # Tiago Parameters
 
@@ -91,6 +95,7 @@ class MoveArmServer(Node):
         # 3. wait with self.moveit2.wait_until_executed(): it returns True if the
         #     motion succeeded (False if planning or execution failed)
         response.success = self.moveit2.wait_until_executed()
+
         #  4. fill response.success and response.message, and log the result
         if response.success:
             response.message = "Motion executed"

@@ -7,6 +7,16 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 
+# Gazebo (moveit:=false) - Nav2 - node initial_pose_publisher - move with action send_goal -
+# - move with client navigate_to_pose_client
+
+# ros2 launch lab6 navigation.launch.py map_path:=/home/jack/tiago_ws/maps/my_map rviz:=True
+
+# ros2 run lab6 initial_pose_publisher --ros-args -p x:=1.5 -p y:=-2.2 -p yaw:=-90.0
+
+# ros2 action send_goal --feedback /navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 1.0, y: -1.5}, orientation: {w: 1.0}}}}"
+
+# ros2 run lab6 navigate_to_pose_client --ros-args -p x:=1.0 -p y:=-1.5 -p yaw:=90.0
 
 def navigate_to_pose(node, client, x, y, yaw_deg, cancel_after=0.0):
     """Send the robot to (x, y, yaw) in the map frame and wait: return the final status of the goal."""

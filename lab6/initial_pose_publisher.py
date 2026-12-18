@@ -38,15 +38,19 @@ def main(args=None):
     # TODO (slide "Exercise: initial_pose_publisher"):
     #  1. create the message: msg = PoseWithCovarianceStamped()
     msg = PoseWithCovarianceStamped()
+    
     #  2. fill the header: frame_id "map", stamp node.get_clock().now().to_msg()
     msg.header.frame_id = "map"
     msg.header.stamp = node.get_clock().now().to_msg()
+    
     #  3. fill msg.pose.pose.position (x, y) and msg.pose.pose.orientation from the yaw:
     #     z = sin(yaw / 2), w = cos(yaw / 2), with the yaw in radians (math.radians(yaw_deg))
     msg.pose.pose.position.x = x
     msg.pose.pose.position.y = y
+    # planar quaternion
     msg.pose.pose.orientation.z = math.sin(math.radians(yaw_deg) / 2.0)
     msg.pose.pose.orientation.w = math.cos(math.radians(yaw_deg) / 2.0)
+    
     #  4. fill the variances on the diagonal of msg.pose.covariance (6x6, row-major:
     #     x, y, z, roll, pitch, yaw): index 0 -> std_xy**2, 7 -> std_xy**2,
     #     35 -> math.radians(std_yaw_deg)**2
@@ -55,6 +59,7 @@ def main(args=None):
     msg.pose.covariance[35] = math.radians(std_yaw_deg) ** 2 # var yaw [rad^2]
 
     estimates.clear()
+    
     #  5. publish it with publisher.publish(msg), and log the initial pose
     publisher.publish(msg)
     node.get_logger().info(f"Initial pose published: x={x:.2f} m, y={y:.2f} m, yaw={yaw_deg:.1f} deg")

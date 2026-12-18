@@ -14,6 +14,9 @@ from pymoveit2 import MoveIt2, MoveIt2State
 
 from lab5_interfaces.action import MoveToPose
 
+# Gazebo - node move_arm_action_server - action send_goal - node move_arm_action_client
+# ros2 action send_goal --feedback /move_to_pose lab5_interfaces/action/MoveToPose "{target: {position: {x: 0.5, y: 0.0, z: 1.0}, orientation: {x: 1.0, y: 0.0, z: 0.0, w: 0.0}}, cartesian: false}" 
+
 ##############################
 # Tiago Parameters
 
@@ -76,9 +79,6 @@ class MoveArmActionServer(Node):
         #      ActionServer(self, MoveToPose, "move_to_pose", execute_callback=self.execute_callback,
         #      goal_callback=self.goal_callback, cancel_callback=self.cancel_callback,
         #      callback_group=MutuallyExclusiveCallbackGroup())
-        # goal_callback:    accept or reject a new goal
-        # cancel_callback:  accept or reject a cancel request
-        # execute_callback: run an accepted goal, publish feedback, return the result
         self.action_server = ActionServer(
             self,
             MoveToPose,
@@ -94,7 +94,7 @@ class MoveArmActionServer(Node):
         else:
             self.get_logger().info("Action server /move_to_pose ready")
 
-
+    # goal_callback:    accept or reject a new goal
     def goal_callback(self, goal_request):
         # TODO (slide "Exercise: Server Node - Callbacks"):
         #  one goal at a time:
@@ -110,12 +110,14 @@ class MoveArmActionServer(Node):
         self.get_logger().info("Goal accepted")
         return GoalResponse.ACCEPT  # default of rclpy: accept every goal
 
+    # cancel_callback:  accept or reject a cancel request
     def cancel_callback(self, goal_handle):
         # TODO (slide "Exercise: Server Node - Callbacks"):
         #  accept the cancel requests: log and return CancelResponse.ACCEPT
         self.get_logger().info("Cancel request accepted")
         return CancelResponse.ACCEPT
 
+    # execute_callback: run an accepted goal, publish feedback, return the result
     def execute_callback(self, goal_handle):
         try:
             return self.move_to_pose(goal_handle)
@@ -137,6 +139,7 @@ class MoveArmActionServer(Node):
         self.get_logger().info(
             f"Moving to {{position: {position}, quat_xyzw: {quat_xyzw}}}, cartesian: {cartesian}"
         )
+
         # 2. publish a feedback with state "PLANNING" (self.publish_feedback), then plan:
         # trajectory = self.moveit2.plan(position=..., quat_xyzw=..., cartesian=...)
         # - if goal_handle.is_cancel_requested: goal_handle.canceled() and

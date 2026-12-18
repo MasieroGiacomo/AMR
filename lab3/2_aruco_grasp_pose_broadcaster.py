@@ -8,6 +8,13 @@ from tf2_ros.transform_listener import TransformListener
 from PyKDL import Frame, Vector, Rotation
 from tf2_ros import TransformException
 
+
+# Gazebo (put the marker) - Rviz (add TF) - rqt_joint_controller (to see the marker) -
+# - node aruco detector - rqt_image_view - node 1_aruco_tf_subscriber - 
+# - node 2_aruco_grasp_pose_broadcaster
+
+# ros2 launch lab3 single.launch.py marker_id:=26 marker_size:=0.09
+
 class ArucoGraspBroadcaster(Node):
 
     def __init__(self):
@@ -23,7 +30,10 @@ class ArucoGraspBroadcaster(Node):
 
         # TODO (slides "Task 2: Broadcast TFs" and "Task 2: Broadcast TFs (Hints)"):
         #  - subscribe to /aruco_single/transform (TransformStamped) with self.get_aruco_callback
-        self.subscription = self.create_subscription(TransformStamped, '/aruco_single/transform', self.get_aruco_callback, 1)
+        self.subscription = self.create_subscription(
+            TransformStamped, 
+            '/aruco_single/transform', 
+            self.get_aruco_callback, 1)
         #  - create a TransformBroadcaster and store it in self.tf_broadcaster (see Lab 2 - tf_broadcaster)
         self.tf_broadcaster = TransformBroadcaster(self)
         #  - create a tf2 Buffer (self.tf_buffer) and a TransformListener (see Lab 1 - point_proj)
@@ -40,15 +50,22 @@ class ArucoGraspBroadcaster(Node):
         
     def get_aruco_callback(self, msg):
         # TODO: convert msg into a PyKDL Frame (as in Task 1) and store it in self.frame_aruco
-        position = Vector(msg.transform.translation.x, msg.transform.translation.y, msg.transform.translation.z)
-        orientation = Rotation.Quaternion(msg.transform.rotation.x, msg.transform.rotation.y, msg.transform.rotation.z, msg.transform.rotation.w) 
+        position = Vector(msg.transform.translation.x, 
+                          msg.transform.translation.y, 
+                          msg.transform.translation.z)
+        orientation = Rotation.Quaternion(msg.transform.rotation.x, 
+                                          msg.transform.rotation.y, 
+                                          msg.transform.rotation.z, 
+                                          msg.transform.rotation.w) 
         self.frame_aruco = Frame(orientation, position)
         # self.frame_aruco = self.get_frame_kdl(msg)
 
     def get_frame_kdl(self, tf):
         # TODO: convert a TransformStamped (tf) into a PyKDL Frame and return it
         #  1. build a PyKDL Vector from msg.transform.translation (x, y, z)
-        pos = [tf.transform.translation.x, tf.transform.translation.y, tf.transform.translation.z]
+        pos = [tf.transform.translation.x, 
+               tf.transform.translation.y, 
+               tf.transform.translation.z]
         #  2. build a PyKDL Rotation from msg.transform.rotation
         #     (Rotation.Quaternion(x, y, z, w))
         quat = [tf.transform.rotation.x,
@@ -58,7 +75,8 @@ class ArucoGraspBroadcaster(Node):
         #  3. combine them into a PyKDL Frame (Frame(rotation, vector)):
         #     this is the pose of the marker w.r.t. the camera frame
         #     (msg.header.frame_id)
-        frame = Frame(Rotation.Quaternion(quat[0], quat[1], quat[2], quat[3]), Vector(pos[0], pos[1], pos[2]))
+        frame = Frame(Rotation.Quaternion(quat[0], quat[1], quat[2], quat[3]), 
+                      Vector(pos[0], pos[1], pos[2]))
         return frame
 
     def timer_tf_base(self):
@@ -111,28 +129,24 @@ class ArucoGraspBroadcaster(Node):
     def publish_frame(self, frame, tf_name):
         # TODO (see the tf_broadcaster of Lab 2):
         #  1. create a TransformStamped message
+        t = TransformStamped()
         #  2. header: stamp = current time (self.get_clock().now().to_msg()),
         #     frame_id = self.robot_base_frame, child_frame_id = tf_name
-        #  3. translation from frame.p (frame.p.x(), frame.p.y(), frame.p.z())
-        #  4. rotation from frame.M.GetQuaternion() -> (x, y, z, w)
-        #  5. send it with self.tf_broadcaster.sendTransform(...)
-        
-        t = TransformStamped()
         t.header.stamp = self.get_clock().now().to_msg()
         t.header.frame_id = self.robot_base_frame
         t.child_frame_id = tf_name
-        # position
+        #  3. translation from frame.p (frame.p.x(), frame.p.y(), frame.p.z())
         t.transform.translation.x = frame.p.x()
         t.transform.translation.y = frame.p.y()
         t.transform.translation.z = frame.p.z()
-        # orientation
+        #  4. rotation from frame.M.GetQuaternion() -> (x, y, z, w)
         quat = frame.M.GetQuaternion()
         quat = np.array(quat) / np.linalg.norm(quat)
         t.transform.rotation.x = quat[0]
         t.transform.rotation.y = quat[1]
         t.transform.rotation.z = quat[2]
         t.transform.rotation.w = quat[3]
-        # Send the transformation
+        #  5. send it with self.tf_broadcaster.sendTransform(...)
         self.tf_broadcaster.sendTransform(t)
 
 def main(args=None):

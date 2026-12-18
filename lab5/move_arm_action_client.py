@@ -5,6 +5,7 @@ from rclpy.node import Node
 
 from lab5_interfaces.action import MoveToPose
 
+# See move_arm_action_sever,py
 
 def main(args=None):
     rclpy.init(args=args)
@@ -18,7 +19,7 @@ def main(args=None):
     cartesian = False
 
     # > 0: cancel the goal if it is not finished after this time [s]
-    cancel_after = 1.5
+    cancel_after = 0.0
 
     # TODO (slide "Exercise: Client Node"):
     #  1. create the client: ActionClient(node, MoveToPose, "move_to_pose"), and wait
